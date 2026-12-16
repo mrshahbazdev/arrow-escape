@@ -1,0 +1,1611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Arrow Escape</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg1:#f0b98a; --bg2:#8a5138; --bg3:#4a2c20;
+    --ink:#2b1a12; --pill:rgba(43,26,18,.55); --pill-ink:#fff7ee;
+    --board:#fffdf9; --dot:#e7ddd2; --arrow:#20202a; --accent:#2563eb;
+    --gold:#ffb703; --red:#ef476f; --green:#06d6a0;
+    --card:#fffdf9; --card-ink:#2b1a12; --muted:#8a7466;
+    --btn:#2b1a12; --btn-ink:#fff7ee;
+  }
+  body[data-theme="midnight"]{
+    --bg1:#1b2340; --bg2:#0d1226; --bg3:#070a18;
+    --ink:#e8ecff; --pill:rgba(255,255,255,.10); --pill-ink:#e8ecff;
+    --board:#141a30; --dot:#26304f; --arrow:#e8ecff; --accent:#38bdf8;
+    --card:#171e36; --card-ink:#e8ecff; --muted:#93a0c4;
+    --btn:#38bdf8; --btn-ink:#071527;
+  }
+  body[data-theme="candy"]{
+    --bg1:#ffd6ec; --bg2:#b8c6ff; --bg3:#7dd3fc;
+    --ink:#3b2358; --pill:rgba(59,35,88,.45); --pill-ink:#ffffff;
+    --board:#ffffff; --dot:#f3e4f5; --arrow:#3b2358; --accent:#ec4899;
+    --card:#ffffff; --card-ink:#3b2358; --muted:#9a83b8;
+    --btn:#ec4899; --btn-ink:#ffffff;
+  }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"Nunito",system-ui,sans-serif; color:var(--ink);
+    min-height:100dvh;
+    background:
+      radial-gradient(1100px 600px at 50% -10%, var(--bg1), transparent 65%),
+      linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 55%, var(--bg3) 100%);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    overflow-x:hidden;
+  }
+  .wrap{ max-width:640px; margin:0 auto; padding:12px 12px 24px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+
+  /* ---------- HUD ---------- */
+  .hud{ width:100%; display:flex; align-items:center; gap:7px; flex-wrap:wrap; justify-content:center; }
+  .pill{
+    display:inline-flex; align-items:center; gap:6px;
+    background:var(--pill); color:var(--pill-ink);
+    font-family:"Fredoka",sans-serif; font-weight:600; font-size:14px;
+    padding:6px 12px; border-radius:999px; backdrop-filter:blur(6px);
+    min-height:34px; white-space:nowrap;
+  }
+  .pill.level{ font-size:16px; padding:6px 16px; }
+  .pill.diff{ background:var(--gold); color:#3a2400; }
+  .pill.diff.boss{ background:var(--red); color:#fff; }
+  .hearts{ letter-spacing:2px; font-size:15px; }
+  .hearts .lost{ opacity:.28; filter:grayscale(1); }
+  .coin-dot{ width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffe29a,var(--gold) 60%,#e08e00);display:inline-block;box-shadow:inset 0 0 0 2px rgba(160,100,0,.45); }
+
+  .progress-row{ width:100%; display:flex; align-items:center; gap:10px; }
+  .progress{ flex:1; height:12px; border-radius:999px; background:rgba(0,0,0,.28); overflow:hidden; box-shadow:inset 0 1px 3px rgba(0,0,0,.35); }
+  .progress > div{ height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,var(--green),#8bf5d2); transition:width .35s ease; }
+  .progress-label{ font-family:"Fredoka",sans-serif; font-weight:600; font-size:14px; color:var(--pill-ink); text-shadow:0 1px 4px rgba(0,0,0,.35); white-space:nowrap; }
+
+  /* ---------- Board ---------- */
+  .board-wrap{
+    position:relative; width:min(94vw, 560px);
+    background:var(--board); border-radius:24px;
+    box-shadow:0 24px 50px rgba(0,0,0,.38), 0 4px 14px rgba(0,0,0,.25), inset 0 0 0 1px rgba(0,0,0,.05);
+    padding:10px; overflow:hidden;
+  }
+  svg.board{ display:block; width:100%; height:auto; touch-action:manipulation; user-select:none; }
+  .combo{
+    position:absolute; top:12px; left:50%; z-index:6;
+    font-family:"Fredoka",sans-serif; font-weight:700; font-size:18px;
+    color:#fff; background:rgba(0,0,0,.48); padding:4px 16px; border-radius:999px;
+    opacity:0; transform:translateX(-50%) scale(.8);
+    transition:opacity .18s, transform .18s; pointer-events:none; white-space:nowrap;
+  }
+  .combo.show{ opacity:1; transform:translateX(-50%) scale(1); }
+  .toast{
+    position:absolute; bottom:12px; left:50%; z-index:6; max-width:94%;
+    font-family:"Fredoka",sans-serif; font-weight:600; font-size:14px; text-align:center;
+    color:#fff; background:rgba(0,0,0,.62); padding:7px 16px; border-radius:999px;
+    opacity:0; transform:translateX(-50%) translateY(8px);
+    transition:opacity .2s, transform .2s; pointer-events:none;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .piece{ cursor:pointer; }
+  .piece .hit{ stroke:transparent; stroke-width:.70; fill:none; stroke-linecap:round; stroke-linejoin:round; pointer-events:stroke; }
+  .piece .hitcell{ fill:transparent; pointer-events:none; }
+  .piece:focus{ outline:none; }
+  .piece:focus .line{ stroke:var(--accent) !important; }
+  .piece:focus .head{ fill:var(--accent) !important; }
+  .piece .line{ fill:none; stroke-width:var(--arrow-w,.28); stroke-linecap:round; stroke-linejoin:round; pointer-events:none; transition:stroke .15s; }
+  .piece .head{ pointer-events:none; transition:fill .15s; }
+  .piece.hover .line{ stroke:var(--accent) !important; }
+  .piece.hover .head{ fill:var(--accent) !important; }
+  .piece.hint .line{ stroke:var(--accent) !important; }
+  .piece.hint .head{ fill:var(--accent) !important; }
+  .piece.hint{ animation:hintPulse .55s ease-in-out infinite alternate; }
+  @keyframes hintPulse{ from{opacity:.55} to{opacity:1} }
+  .piece.blocked .line{ stroke:var(--red) !important; }
+  .piece.blocked .head{ fill:var(--red) !important; }
+  .piece.locked .line{ stroke:#9399a6 !important; stroke-dasharray:.16 .11; }
+  .piece.locked .head{ fill:#9399a6 !important; }
+  .piece.lockedTap .line{ stroke:var(--red) !important; }
+  .piece.lockedTap .head{ fill:var(--red) !important; }
+  .lock-badge, .gold-badge{ font-size:.58px; pointer-events:none; text-anchor:middle; paint-order:stroke; stroke:rgba(255,255,255,.85); stroke-width:.10px; }
+  .float-score{
+    position:absolute; font-family:"Fredoka",sans-serif; font-weight:700; font-size:20px;
+    color:var(--accent); pointer-events:none; transform:translate(-50%,-50%);
+    animation:floatUp .85s ease-out forwards; text-shadow:0 1px 0 #fff, 0 2px 8px rgba(0,0,0,.2); z-index:5;
+  }
+  @keyframes floatUp{ to{ transform:translate(-50%,-190%); opacity:0; } }
+  .particle{ position:absolute; width:8px; height:8px; border-radius:50%; pointer-events:none; z-index:5; }
+
+  /* ---------- Controls ---------- */
+  .controls{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; }
+  .ctl{
+    font-family:"Fredoka",sans-serif; font-weight:600; font-size:14px;
+    border:none; cursor:pointer; min-height:44px; min-width:44px;
+    padding:9px 14px; border-radius:15px;
+    background:var(--card); color:var(--card-ink);
+    box-shadow:0 5px 0 rgba(0,0,0,.28), 0 10px 18px rgba(0,0,0,.22);
+    display:inline-flex; align-items:center; gap:7px;
+    transition:transform .08s, box-shadow .08s, opacity .15s;
+  }
+  .ctl:active{ transform:translateY(4px); box-shadow:0 1px 0 rgba(0,0,0,.28); }
+  .ctl:disabled{ opacity:.45; cursor:default; }
+  .ctl.primary{ background:var(--btn); color:var(--btn-ink); }
+  .ctl .cost{ font-size:12px; opacity:.75; font-family:"Nunito",sans-serif; font-weight:900; }
+  .ctl svg{ width:18px; height:18px; flex:none; }
+
+  .hint-text{ color:var(--pill-ink); opacity:.92; font-weight:800; font-size:13.5px; text-align:center; text-shadow:0 1px 5px rgba(0,0,0,.35); margin:0; }
+
+  /* ---------- Modals ---------- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(20,10,6,.55); backdrop-filter:blur(4px);
+    display:none; align-items:center; justify-content:center; z-index:50; padding:18px;
+    padding-bottom:max(18px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .overlay.open{ display:flex; }
+  .modal{
+    background:var(--card); color:var(--card-ink); border-radius:26px;
+    width:min(94vw,440px); max-height:88dvh; overflow-y:auto;
+    padding:26px 24px 24px; text-align:center;
+    box-shadow:0 30px 60px rgba(0,0,0,.45);
+    animation:pop .28s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes pop{ from{ transform:scale(.82); opacity:0; } }
+  .modal h2{ font-family:"Fredoka",sans-serif; font-weight:700; font-size:32px; margin:0 0 6px; }
+  .modal p{ margin:6px 0; font-weight:700; color:var(--muted); }
+  .stars{ font-size:52px; letter-spacing:8px; line-height:1.15; }
+  .stars .on{ color:var(--gold); text-shadow:0 3px 0 #d18d00, 0 6px 16px rgba(255,183,3,.5); display:inline-block; animation:starIn .5s cubic-bezier(.2,1.8,.4,1) both; }
+  .stars .off{ color:rgba(128,128,128,.3); }
+  .stars .on:nth-child(2){ animation-delay:.15s } .stars .on:nth-child(3){ animation-delay:.3s }
+  @keyframes starIn{ from{ transform:scale(0) rotate(-40deg); } }
+  .stat-grid{ display:flex; gap:10px; justify-content:center; margin:16px 0 4px; flex-wrap:wrap; }
+  .stat{ background:rgba(128,128,128,.12); border-radius:16px; padding:10px 16px; min-width:88px; }
+  .stat b{ display:block; font-family:"Fredoka",sans-serif; font-size:21px; }
+  .stat span{ font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .modal-btns{ display:flex; flex-direction:column; gap:10px; margin-top:20px; }
+  .big-btn{
+    font-family:"Fredoka",sans-serif; font-weight:700; font-size:19px;
+    border:none; cursor:pointer; min-height:54px; border-radius:18px; padding:13px 20px;
+    background:var(--btn); color:var(--btn-ink);
+    box-shadow:0 6px 0 rgba(0,0,0,.3);
+    transition:transform .08s, box-shadow .08s;
+  }
+  .big-btn:active{ transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.3); }
+  .big-btn.ghost{ background:rgba(128,128,128,.14); color:var(--card-ink); box-shadow:0 6px 0 rgba(0,0,0,.15); }
+  .big-btn:disabled{ opacity:.45; cursor:default; }
+
+  .level-grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:9px; margin-top:14px; }
+  .lvl{
+    border:none; cursor:pointer; border-radius:15px; min-height:56px;
+    background:rgba(128,128,128,.13); color:var(--card-ink);
+    font-family:"Fredoka",sans-serif; font-weight:700; font-size:18px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    box-shadow:0 4px 0 rgba(0,0,0,.18); transition:transform .08s;
+    padding:6px 2px; position:relative;
+  }
+  .lvl:active{ transform:translateY(3px); }
+  .lvl.current{ background:var(--btn); color:var(--btn-ink); }
+  .lvl.locked-lvl{ opacity:.55; background:rgba(128,128,128,.08); }
+  .lvl .lock-label{ font-size:11px; font-weight:900; letter-spacing:.04em; }
+  .preview-board{ position:relative; width:min(78vw,340px); margin:12px auto 4px; background:var(--board); border-radius:20px; padding:8px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06); }
+  .view-badge{ position:absolute; top:14px; left:50%; transform:translateX(-50%); z-index:2;
+    background:rgba(20,12,8,.78); color:#fff; font-family:"Fredoka",sans-serif; font-weight:700;
+    font-size:13px; letter-spacing:.05em; padding:5px 14px; border-radius:999px; pointer-events:none; white-space:nowrap; }
+  .lvl .shape-label{ font-size:10.5px; font-weight:900; opacity:.75; line-height:1.15; }
+  .preview-board svg{ display:block; width:100%; height:auto; }
+  .lvl.boss-lvl{ outline:2px solid var(--red); outline-offset:-2px; }
+  .lvl .mini-stars{ font-size:11px; letter-spacing:2px; color:var(--gold); height:14px; line-height:1; }
+  .lvl .mini-stars .off{ opacity:.28; }
+  .lvl.current .mini-stars{ color:#fff; }
+  .pager{ display:flex; align-items:center; justify-content:center; gap:12px; margin-top:16px; }
+  .pager button{
+    border:none; cursor:pointer; border-radius:14px; min-height:44px; min-width:52px;
+    padding:9px 16px; font-family:"Fredoka",sans-serif; font-weight:700; font-size:16px;
+    background:rgba(128,128,128,.15); color:var(--card-ink);
+    box-shadow:0 4px 0 rgba(0,0,0,.18);
+  }
+  .pager button:disabled{ opacity:.4; cursor:default; }
+  .pager span{ font-family:"Fredoka",sans-serif; font-weight:600; font-size:15px; min-width:118px; }
+  .jump-row{ display:flex; gap:8px; justify-content:center; margin-top:14px; }
+  .jump-row input{
+    width:128px; padding:10px 12px; border-radius:14px; min-height:46px;
+    border:2px solid rgba(128,128,128,.35); background:transparent; color:var(--card-ink);
+    font-family:"Fredoka",sans-serif; font-weight:600; font-size:16px; text-align:center;
+  }
+  .jump-row button{
+    border:none; cursor:pointer; border-radius:14px; min-height:46px; padding:10px 18px;
+    font-family:"Fredoka",sans-serif; font-weight:700; font-size:16px;
+    background:var(--btn); color:var(--btn-ink); box-shadow:0 4px 0 rgba(0,0,0,.25);
+  }
+  .theme-row{ display:flex; gap:9px; justify-content:center; margin-top:16px; flex-wrap:wrap; }
+  .theme-btn{
+    border:3px solid transparent; cursor:pointer; border-radius:16px; min-height:46px;
+    padding:9px 15px; font-family:"Fredoka",sans-serif; font-weight:600; font-size:15px;
+    background:rgba(128,128,128,.13); color:var(--card-ink);
+  }
+  .theme-btn.active{ border-color:var(--accent); }
+  .saved-summary{ margin-top:14px; background:rgba(128,128,128,.10); border-radius:18px; padding:12px 10px 4px; }
+  .saved-summary h3{ font-family:"Fredoka",sans-serif; font-weight:700; font-size:16px; margin:0; }
+  .saved-summary .stat-grid{ margin-top:10px; }
+  .saved-summary .stat{ min-width:76px; padding:8px 10px; }
+  .reset-btn{
+    margin-top:16px; border:none; background:none; cursor:pointer;
+    font-family:"Nunito",sans-serif; font-weight:800; font-size:13px;
+    color:var(--red); text-decoration:underline; padding:8px 12px; min-height:36px;
+  }
+  .big-btn.danger{ background:var(--red); color:#fff; }
+  .howto{ text-align:left; font-weight:700; line-height:1.55; }
+  .howto li{ margin-bottom:9px; }
+  .howto b{ color:var(--accent); }
+  .close-x{
+    float:right; border:none; background:rgba(128,128,128,.15); color:var(--card-ink);
+    width:38px; height:38px; border-radius:50%; font-size:18px; font-weight:900; cursor:pointer;
+  }
+  #confetti{ position:fixed; inset:0; pointer-events:none; z-index:60; }
+  @media (max-width:480px){
+    .wrap{ padding:10px 10px 20px; gap:9px; }
+    .pill{ font-size:13px; padding:5px 10px; min-height:32px; }
+    .pill.level{ font-size:15px; padding:5px 13px; }
+    .ctl{ padding:8px 11px; font-size:13.5px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .piece.hint, .modal, .stars .on{ animation:none; }
+  }
+</style>
+</head>
+<body data-theme="classic">
+<div class="wrap">
+  <div class="hud">
+    <span class="pill level" id="hud-level">Level 1</span>
+    <span class="pill diff" id="hud-diff">Easy</span>
+    <span class="pill" id="hud-shape">⭕ Circle</span>
+    <span class="pill hearts" id="hud-hearts" aria-label="Hearts"></span>
+    <span class="pill" id="hud-time">⏱ 0:00</span>
+    <span class="pill"><span class="coin-dot"></span><span id="hud-coins">100</span></span>
+    <span class="pill" id="hud-score">Score 0</span>
+    <span class="pill" id="hud-best">🏆 Best 0</span>
+  </div>
+
+  <div class="progress-row">
+    <div class="progress"><div id="progress-bar"></div></div>
+    <span class="progress-label" id="progress-label">0 / 0 arrows</span>
+  </div>
+
+  <div class="board-wrap" id="board-wrap">
+    <svg class="board" id="board" role="group" aria-label="Arrow puzzle board"></svg>
+    <div class="combo" id="combo"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <p class="hint-text" id="hint-text">Tap an arrow — if its path is clear, it slides out. Clear them all!</p>
+
+  <div class="controls">
+    <button class="ctl" id="btn-hint" aria-label="Hint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+      Hint <span class="cost" id="hint-cost">20 coins</span>
+    </button>
+    <button class="ctl" id="btn-undo" aria-label="Undo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+      Undo
+    </button>
+    <button class="ctl" id="btn-restart" aria-label="Restart level">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+      Restart
+    </button>
+    <button class="ctl primary" id="btn-levels" aria-label="Choose level">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+      Levels ∞
+    </button>
+    <button class="ctl" id="btn-sound" aria-label="Toggle sound"></button>
+    <button class="ctl" id="btn-help" aria-label="How to play">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7"/><circle cx="12" cy="17.5" r=".5" fill="currentColor"/></svg>
+      Help
+    </button>
+  </div>
+</div>
+
+<!-- Win -->
+<div class="overlay" id="ov-win">
+  <div class="modal">
+    <h2 id="win-title">Level Complete!</h2>
+    <div class="stars" id="win-stars"></div>
+    <p id="win-unlock" style="display:none"></p>
+    <div class="stat-grid">
+      <div class="stat"><b id="win-time">0:00</b><span>Time</span></div>
+      <div class="stat"><b id="win-score">0</b><span>Score</span></div>
+      <div class="stat"><b id="win-coins">+0</b><span>Coins</span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="big-btn" id="btn-next">Next Level ➜</button>
+      <button class="big-btn ghost" id="btn-replay">Replay</button>
+      <button class="big-btn ghost" id="btn-win-levels">All Levels ∞</button>
+    </div>
+  </div>
+</div>
+
+<!-- Game over -->
+<div class="overlay" id="ov-over">
+  <div class="modal">
+    <h2>Out of Hearts!</h2>
+    <p id="over-text">Too many arrows crashed into each other.</p>
+    <div class="modal-btns">
+      <button class="big-btn" id="btn-revive">Revive +2 Hearts · 50 coins</button>
+      <button class="big-btn ghost" id="btn-retry">Restart Level</button>
+      <button class="big-btn ghost" id="btn-over-levels">All Levels ∞</button>
+    </div>
+  </div>
+</div>
+
+<!-- Levels -->
+<div class="overlay" id="ov-levels">
+  <div class="modal">
+    <button class="close-x" data-close="ov-levels" aria-label="Close">✕</button>
+    <h2>Levels ∞</h2>
+    <p id="levels-sub">Unlimited levels — complete a level to unlock the next one. Locked levels can be viewed, not played.</p>
+    <div class="saved-summary">
+      <h3>💾 Your Saved Progress</h3>
+      <div class="stat-grid">
+        <div class="stat"><b id="sum-current">1</b><span>Current Level</span></div>
+        <div class="stat"><b id="sum-highest">1</b><span>Highest Unlocked</span></div>
+        <div class="stat"><b id="sum-stars">0</b><span>Total Stars</span></div>
+        <div class="stat"><b id="sum-coins">100</b><span>Coins</span></div>
+        <div class="stat"><b id="sum-best">0</b><span>Best Score</span></div>
+      </div>
+    </div>
+    <div class="modal-btns">
+      <button class="big-btn" id="btn-continue">▶ Continue Level 1</button>
+    </div>
+    <div class="level-grid" id="level-grid"></div>
+    <div class="pager">
+      <button id="btn-page-prev" aria-label="Previous levels">◀</button>
+      <span id="pager-label">Levels 1–30</span>
+      <button id="btn-page-next" aria-label="Next levels">▶</button>
+    </div>
+    <div class="jump-row">
+      <input id="jump-input" type="number" min="1" max="999999" placeholder="Level #" aria-label="Jump to level" />
+      <button id="btn-jump">Go ➜</button>
+    </div>
+    <div class="theme-row" id="theme-row">
+      <button class="theme-btn" data-theme="classic">⬛ Classic</button>
+      <button class="theme-btn" data-theme="midnight">🌙 Midnight</button>
+      <button class="theme-btn" data-theme="candy">🍭 Candy</button>
+    </div>
+    <div class="modal-btns">
+      <button class="big-btn" id="btn-endless">♾️ Endless Mode</button>
+    </div>
+    <button class="reset-btn" id="btn-reset">Reset Progress</button>
+  </div>
+</div>
+
+<!-- Reset confirm -->
+<div class="overlay" id="ov-reset">
+  <div class="modal">
+    <h2>Reset Progress?</h2>
+    <p>This will delete your saved levels, stars, coins and best score, and start again from Level 1. This cannot be undone.</p>
+    <div class="modal-btns">
+      <button class="big-btn danger" id="btn-reset-yes">Yes, Reset Progress</button>
+      <button class="big-btn ghost" data-close="ov-reset">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Locked level preview (view only) -->
+<div class="overlay" id="ov-preview">
+  <div class="modal">
+    <button class="close-x" data-close="ov-preview" aria-label="Close">✕</button>
+    <h2 id="preview-title">Level 2</h2>
+    <p id="preview-sub"></p>
+    <div class="preview-board"><span class="view-badge">🔒 VIEW ONLY</span><svg id="preview-svg" role="img" aria-label="Locked level preview, view only"></svg></div>
+    <p id="preview-info"></p>
+    <div class="modal-btns">
+      <button class="big-btn" id="btn-preview-continue">▶ Continue Level 1</button>
+      <button class="big-btn ghost" data-close="ov-preview">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help -->
+<div class="overlay" id="ov-help">
+  <div class="modal">
+    <button class="close-x" data-close="ov-help" aria-label="Close">✕</button>
+    <h2>How to Play</h2>
+    <ul class="howto">
+      <li><b>Tap an arrow</b> and it slides in the direction its head points, snaking along its own path.</li>
+      <li>If another arrow blocks the way, it <b>crashes</b> and you lose a heart. Lose all 3 hearts and the level ends.</li>
+      <li>Clear <b>every arrow</b> off the board to win. Order matters — free the blockers first!</li>
+      <li>Levels are <b>unlimited ∞</b> and every level gets harder: bigger boards, many more arrows (they get thinner as they multiply), longer snakes, fewer free arrows.</li>
+      <li>Every level has a <b>different board shape</b> — circle, heart, diamond, star, crescent, hexagon, triangle, ring, cross, arrow, flower, pentagon, shield, leaf, trapezoid and bolt. The arrows are packed in the shape of that level, and the more arrows there are, the <b>thinner</b> they get.</li>
+      <li>Levels unlock <b>one by one</b>: finish a level to unlock the next. A <b>🔒 locked level</b> can only be viewed, not played.</li>
+      <li>Your <b>progress saves automatically</b> — level, stars, coins, best score, theme and sound are restored when you come back.</li>
+      <li>From Level 6, grey <b>🔒 locked arrows</b> appear — they open after you clear enough other arrows.</li>
+      <li>Every 10th level is a <b>👑 Boss level</b> with a <b>⭐ golden arrow</b> worth bonus coins and score.</li>
+      <li>Quick correct taps build a <b>combo</b> for bonus score and coins. <b>Hint</b> highlights an arrow that can escape right now, <b>Undo</b> brings back the last arrow.</li>
+      <li>Earn <b>3 stars</b> by finishing with all hearts, no crashes, and beating the par time.</li>
+    </ul>
+    <div class="modal-btns">
+      <button class="big-btn" data-close="ov-help">Got it!</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+"use strict";
+/* ================= RNG ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+
+/* ================= Difficulty: unlimited, harder every level =================
+   Board grows 9x12 -> 16x20, arrows ~25 -> ~60+, fill 76% -> 90%,
+   snakes get longer, free arrows get rarer, locked arrows multiply,
+   hint/revive costs rise, par time tightens. No level cap.          */
+function difficultyLabel(n){
+  if(n<=2) return "Easy";
+  if(n<=5) return "Normal";
+  if(n<=9) return "Hard";
+  if(n<=14) return "Super Hard";
+  if(n<=24) return "Extreme";
+  if(n<=39) return "Nightmare";
+  if(n<=69) return "Insane";
+  if(n<=119) return "Legend";
+  return "God Mode";
+}
+function configFor(n){
+  var boss=(n%10===0);
+  /* Big dense grid from Level 1, so there are MANY arrows and they
+     have to be drawn thin to fit. Grid keeps growing with level. */
+  var cols=Math.min(21, Math.round(15+2.4*Math.log2(1+n/6)));
+  var rows=Math.min(25, cols+4+(n>=40?1:0));
+  return {
+    cols:cols, rows:rows, boss:boss,
+    targetFill:Math.min(0.95, 0.89+Math.min(0.06, n*0.0012)),
+    dirVariety:Math.min(2.0, 0.4+n*0.03),
+    longChance:Math.min(0.38, 0.06+n*0.005),
+    exitW:Math.max(0.12, 0.55-n*0.005),
+    targetFree:Math.max(0.08, 0.30-n*0.0028),
+    targetCount:Math.round(cols*rows*0.24+Math.min(12,n*0.1)),
+    locks:(n<6?0:Math.min(12, 1+Math.floor((n-6)/4)))+(boss?1:0),
+    hintCost:Math.min(60, 20+Math.floor(n/8)*5),
+    reviveCost:Math.min(150, 50+Math.floor(n/10)*10)
+  };
+}
+
+/* ================= Board shapes =================
+   Every level has a different silhouette, cycling through 10 shapes
+   (Boss levels get the arrow shape). Later cycles flip/rotate the
+   asymmetric shapes so repeats still look different. */
+var SHAPES=[
+  {id:"circle",  name:"Circle",  icon:"⭕"},
+  {id:"heart",   name:"Heart",   icon:"❤️"},
+  {id:"diamond", name:"Diamond", icon:"💎"},
+  {id:"star",    name:"Star",    icon:"⭐"},
+  {id:"crescent",name:"Crescent",icon:"🌙"},
+  {id:"hexagon", name:"Hexagon", icon:"⬡"},
+  {id:"triangle",name:"Triangle",icon:"🔺"},
+  {id:"ring",    name:"Ring",    icon:"⭕"},
+  {id:"cross",   name:"Cross",   icon:"✚"},
+  {id:"arrow",   name:"Arrow",   icon:"➡️"},
+  {id:"flower",  name:"Flower",  icon:"🌸"},
+  {id:"pentagon",name:"Pentagon",icon:"⬠"},
+  {id:"shield",  name:"Shield",  icon:"🛡️"},
+  {id:"leaf",    name:"Leaf",    icon:"🍃"},
+  {id:"trapezoid",name:"Trapezoid",icon:"⏢"},
+  {id:"bolt",    name:"Bolt",    icon:"⚡"}
+];
+function shapeForLevel(n){ return SHAPES[(Math.max(1,n)-1)%SHAPES.length]; }
+/* The more arrows on the board, the thinner each arrow is drawn. */
+function arrowWidthFor(cols,total){
+  var aw=total>=85?0.135:total>=70?0.15:total>=58?0.165:total>=46?0.18:total>=36?0.195:0.215;
+  if(cols>=20) aw=Math.min(aw,0.15);
+  else if(cols>=18) aw=Math.min(aw,0.17);
+  return aw;
+}
+function shapeInside(id,u,v){
+  var r2=u*u+v*v;
+  switch(id){
+    case "circle": return r2<=1.0;
+    case "diamond": return Math.abs(u)+Math.abs(v)<=1.06;
+    case "heart": { var X=u*1.18, Y=-v*1.18+0.30, a=X*X+Y*Y-1; return a*a*a-X*X*Y*Y*Y<=0; }
+    case "star": { var th=Math.atan2(v,u), c=Math.cos(5*(th+Math.PI/2));
+      return Math.sqrt(r2)<=0.74+0.26*Math.sign(c)*Math.pow(Math.abs(c),0.55); }
+    case "crescent": return r2<=1.0 && u<=0.44 && (u-0.62)*(u-0.62)+v*v>0.40;
+    case "hexagon": return Math.max(Math.abs(v), Math.abs(u)*0.866+Math.abs(v)*0.5)<=0.96;
+    case "triangle": return Math.abs(u)<=0.16+0.84*(v+1)/2 && v>=-0.96;
+    case "ring": return r2<=1.0 && r2>=0.36;
+    case "cross": return Math.abs(u)<=0.34 || Math.abs(v)<=0.30;
+    case "arrow": return (Math.abs(v)<=0.32 && u<=0.05) || (u>=-0.15 && Math.abs(v)<=(1.02-u)*0.92);
+    case "flower": { var ft=Math.atan2(v,u);
+      return Math.sqrt(r2)<=0.79+0.21*Math.cos(5*(ft+Math.PI/2)); }
+    case "pentagon": { var pt=Math.atan2(v,u)+Math.PI/2, seg=2*Math.PI/5;
+      var pm=((pt%seg)+seg)%seg-seg/2;
+      return Math.sqrt(r2)<=0.99*Math.cos(Math.PI/5)/Math.cos(pm); }
+    case "shield": return v>=-0.96 && v<=0.98 &&
+      Math.abs(u)<=0.92*(1-Math.max(0,v+0.05)*0.78)-Math.max(0,-v-0.72)*0.55;
+    case "leaf": { var lp=(u+v)*0.7071, lq=(u-v)*0.7071;
+      return Math.abs(lp)<=1.02 && Math.abs(lq)<=0.58*(1-lp*lp)+0.06; }
+    case "trapezoid": return v>=-0.95 && v<=0.95 && Math.abs(u)<=0.52+0.46*(v+1)/2;
+    case "bolt": { var poly=[[0.58,-1],[-0.92,0.18],[-0.16,0.18],[-0.58,1],[0.96,-0.24],[0.16,-0.24]];
+      var inside=false;
+      for(var i=0,j=poly.length-1;i<poly.length;j=i++){
+        var xi=poly[i][0], yi=poly[i][1], xj=poly[j][0], yj=poly[j][1];
+        if(((yi>v)!==(yj>v)) && (u<(xj-xi)*(v-yi)/(yj-yi)+xi)) inside=!inside;
+      }
+      return inside; }
+  }
+  return true;
+}
+function shapeMask(shapeLevel, cols, rows){
+  var shape=shapeForLevel(shapeLevel);
+  var cycle=Math.floor((Math.max(1,shapeLevel)-1)/SHAPES.length)%4;
+  var set=new Set(), cells=[];
+  for(var y=0;y<rows;y++) for(var x=0;x<cols;x++){
+    var u=(x+0.5)/cols*2-1, v=(y+0.5)/rows*2-1, uu=u, vv=v;
+    /* Later cycles flip/rotate the silhouette, so even when a shape
+       comes round again the board still looks different. */
+    if(cycle===1) uu=-u;
+    else if(cycle===2){ var t2=uu; uu=-vv; vv=t2; }
+    else if(cycle===3) vv=-v;
+    if(shapeInside(shape.id,uu,vv)){ set.add(x+","+y); cells.push([x,y]); }
+  }
+  return {shape:shape, set:set, cells:cells, area:cells.length/(cols*rows)};
+}
+
+/* ================= Puzzle generation =================
+   Layered reverse-insertion: arrows are placed deepest-first and every
+   new arrow's escape ray is clear of all arrows placed before it, so
+   removing them in reverse placement order always solves the board.
+   A potential field (distance to edge + noise) makes inner arrows get
+   placed first; later arrows deliberately cover earlier arrows' rays,
+   which interlocks the board and keeps free arrows scarce.          */
+function escapeCheck(p, occ, cols, rows){
+  var cells=p.cells.map(function(c){return c.slice();});
+  var dx=p.dir[0], dy=p.dir[1];
+  for(var step=1; step<=cols+rows+p.cells.length+2; step++){
+    var head=cells[cells.length-1];
+    var nh=[head[0]+dx, head[1]+dy];
+    var inside=nh[0]>=0 && nh[1]>=0 && nh[0]<cols && nh[1]<rows;
+    if(inside){
+      var owner=occ.get(nh[0]+","+nh[1]);
+      if(owner!==undefined && owner!==p.id) return {ok:false, blockedStep:step};
+      for(var i=1;i<cells.length;i++){
+        if(cells[i][0]===nh[0] && cells[i][1]===nh[1]) return {ok:false, blockedStep:step};
+      }
+    }
+    cells.shift(); cells.push(nh);
+    var allOut=cells.every(function(c){return c[0]<0||c[1]<0||c[0]>=cols||c[1]>=rows;});
+    if(allOut) return {ok:true, steps:step};
+  }
+  return {ok:true, steps:cols+rows+p.cells.length};
+}
+function blockersOf(p, occ, cols, rows){
+  var head=p.cells[p.cells.length-1], out=new Set();
+  var x=head[0]+p.dir[0], y=head[1]+p.dir[1];
+  while(x>=0&&y>=0&&x<cols&&y<rows){
+    var o=occ.get(x+","+y);
+    if(o!==undefined&&o!==p.id) out.add(o);
+    x+=p.dir[0]; y+=p.dir[1];
+  }
+  return out;
+}
+function boardMetrics(pieces, cols, rows){
+  var occ=new Map();
+  pieces.forEach(function(p){ p.cells.forEach(function(c){ occ.set(c[0]+","+c[1],p.id); }); });
+  var avgBlock=0;
+  pieces.forEach(function(p){ avgBlock+=blockersOf(p,occ,cols,rows).size; });
+  avgBlock/=Math.max(1,pieces.length);
+  var remaining=pieces.slice(), layers=0, firstFree=0, layerOf={};
+  while(remaining.length){
+    var o2=new Map();
+    remaining.forEach(function(p){ p.cells.forEach(function(c){ o2.set(c[0]+","+c[1],p.id); }); });
+    var free=remaining.filter(function(p){ return blockersOf(p,o2,cols,rows).size===0; });
+    if(layers===0) firstFree=free.length;
+    if(!free.length) return {ok:false, firstFree:firstFree, layers:layers, avgBlock:avgBlock, layerOf:layerOf};
+    free.forEach(function(p){ layerOf[p.id]=layers; });
+    var ids=new Set(free.map(function(p){return p.id;}));
+    remaining=remaining.filter(function(p){ return !ids.has(p.id); });
+    layers++;
+  }
+  return {ok:true, firstFree:firstFree, layers:layers, avgBlock:avgBlock, layerOf:layerOf};
+}
+function generateBoard(seed, cols, rows, cfg, mask){
+  var rng=mulberry32(seed);
+  var gx=(rng()-0.5)*0.7, gy=(rng()-0.5)*0.7;
+  var phi=[], rayCover=[];
+  for(var y=0;y<rows;y++){ phi.push([]); rayCover.push([]);
+    for(var x=0;x<cols;x++){
+      var d=Math.min(x,y,cols-1-x,rows-1-y);
+      phi[y].push(d+rng()*0.85+gx*x/cols+gy*y/rows);
+      rayCover[y].push(0);
+    }
+  }
+  var occ=new Map(), pieces=[], id=0, filled=0;
+  var totalCells=mask.cells.length;
+  function key(x,y){ return x+","+y; }
+  function inB(x,y){ return x>=0&&y>=0&&x<cols&&y<rows; }
+  function rayClear(head,dir){
+    var x=head[0]+dir[0], y=head[1]+dir[1];
+    while(inB(x,y)){ if(occ.has(key(x,y))) return false; x+=dir[0]; y+=dir[1]; }
+    return true;
+  }
+  function place(cells,dir){
+    var p={id:id++, cells:cells, dir:dir, gone:false, unlockAt:null, golden:false};
+    pieces.push(p);
+    cells.forEach(function(c){ occ.set(key(c[0],c[1]),p.id); });
+    filled+=cells.length;
+    var head=cells[cells.length-1];
+    var x=head[0]+dir[0], y=head[1]+dir[1];
+    while(inB(x,y)){ rayCover[y][x]++; x+=dir[0]; y+=dir[1]; }
+    return p;
+  }
+  function tryPlace(head,dir,L){
+    if(!rayClear(head,dir)) return false;
+    var headPhi=phi[head[1]][head[0]];
+    var rev=[head], local=new Set([key(head[0],head[1])]);
+    var cx=head[0]-dir[0], cy=head[1]-dir[1];
+    if(!inB(cx,cy)||!mask.set.has(key(cx,cy))||occ.has(key(cx,cy))) return false;
+    rev.push([cx,cy]); local.add(key(cx,cy));
+    var raySet=new Set(), rx=head[0]+dir[0], ry=head[1]+dir[1];
+    while(inB(rx,ry)){ raySet.add(key(rx,ry)); rx+=dir[0]; ry+=dir[1]; }
+    while(rev.length<L){
+      var opts=[];
+      for(var i=0;i<DIRS.length;i++){
+        var d=DIRS[i], nx=cx+d[0], ny=cy+d[1];
+        if(!inB(nx,ny)||!mask.set.has(key(nx,ny))||occ.has(key(nx,ny))||local.has(key(nx,ny))) continue;
+        if(phi[ny][nx]<headPhi-1.7) continue;
+        if(raySet.has(key(nx,ny))) continue;
+        var prev=rev[rev.length-2];
+        var straight=(nx-cx===cx-prev[0]&&ny-cy===cy-prev[1])?0.5:0;
+        var emptyN=0;
+        for(var j=0;j<DIRS.length;j++){
+          var ax=nx+DIRS[j][0], ay=ny+DIRS[j][1];
+          if(inB(ax,ay)&&!occ.has(key(ax,ay))&&!local.has(key(ax,ay))) emptyN++;
+        }
+        opts.push({nx:nx, ny:ny,
+          score:straight+phi[ny][nx]*0.10-emptyN*0.15+Math.min(2,rayCover[ny][nx])*0.55+rng()*0.85});
+      }
+      if(!opts.length) break;
+      opts.sort(function(a,b){ return b.score-a.score; });
+      var pick=opts[Math.floor(Math.pow(rng(),1.7)*opts.length)];
+      cx=pick.nx; cy=pick.ny;
+      rev.push([cx,cy]); local.add(key(cx,cy));
+    }
+    if(rev.length<3) return false;
+    place(rev.slice().reverse(), dir);
+    return true;
+  }
+  var deadHeads=new Set(), attempts=0, maxAttempts=cols*rows*320;
+  while(filled/totalCells<cfg.targetFill && attempts<maxAttempts){
+    attempts++;
+    var head=null, best=-1e9;
+    for(var s=0;s<18;s++){
+      var hc=mask.cells[Math.floor(rng()*mask.cells.length)];
+      var hx=hc[0], hy=hc[1];
+      if(occ.has(key(hx,hy))||deadHeads.has(key(hx,hy))) continue;
+      var score=phi[hy][hx]+Math.min(2,rayCover[hy][hx])*0.5+rng()*1.05;
+      if(score>best){ best=score; head=[hx,hy]; }
+    }
+    if(!head) break;
+    var headPhi=phi[head[1]][head[0]];
+    var onEdge=(head[0]===0||head[1]===0||head[0]===cols-1||head[1]===rows-1);
+    var dirOpts=DIRS.map(function(d){
+      var nx=head[0]+d[0], ny=head[1]+d[1], w;
+      if(!inB(nx,ny)) w=cfg.exitW;
+      else{
+        var drop=headPhi-phi[ny][nx];
+        w=drop>0.4 ? (onEdge?1.2:2.6) : drop>-0.4 ? 1.1+cfg.dirVariety : 0.35+cfg.dirVariety*0.5;
+      }
+      return {d:d, w:w};
+    });
+    var placed=false;
+    for(var dt=0; dt<4&&!placed; dt++){
+      var tot=0; dirOpts.forEach(function(o){ tot+=o.w; });
+      var r=rng()*tot, dir=dirOpts[0].d;
+      for(var k=0;k<dirOpts.length;k++){ r-=dirOpts[k].w; if(r<=0){ dir=dirOpts[k].d; break; } }
+      /* Mostly short snakes = many more arrows packed into the shape */
+      var L=(rng()<cfg.longChance) ? 4+Math.floor(rng()*4) : (rng()<0.72 ? 3 : 4);
+      placed=tryPlace(head,dir,L);
+    }
+    if(!placed&&rng()<0.4) deadHeads.add(key(head[0],head[1]));
+  }
+  /* Filler phase: pack remaining holes with short arrows, exit dirs last
+     so fillers do not all become free arrows. */
+  for(var pass=0;pass<6;pass++){
+    var empties=[];
+    mask.cells.forEach(function(c){
+      if(!occ.has(key(c[0],c[1]))) empties.push(c);
+    });
+    empties.sort(function(a,b){ return phi[b[1]][b[0]]-phi[a[1]][a[0]]; });
+    var added=0;
+    for(var e=0;e<empties.length;e++){
+      var fh=empties[e];
+      if(occ.has(key(fh[0],fh[1]))) continue;
+      if(filled/totalCells>=Math.min(0.97,cfg.targetFill+0.05)) break;
+      var dirs=DIRS.slice().sort(function(a,b){
+        var ea=inB(fh[0]+a[0],fh[1]+a[1])?0:1, eb=inB(fh[0]+b[0],fh[1]+b[1])?0:1;
+        return ea-eb || rng()-0.5;
+      });
+      for(var di=0;di<dirs.length;di++){ if(tryPlace(fh,dirs[di],3)){ added++; break; } }
+    }
+    if(!added) break;
+  }
+  return {pieces:pieces, filled:filled};
+}
+function buildPuzzle(seed, cfg, mask){
+  var best=null;
+  for(var k=0;k<24;k++){
+    var gen=generateBoard((seed+k*2654435761)>>>0, cfg.cols, cfg.rows, cfg, mask);
+    var m=boardMetrics(gen.pieces, cfg.cols, cfg.rows);
+    if(!m.ok) continue;
+    var freeFrac=m.firstFree/Math.max(1,gen.pieces.length);
+    var fill=gen.filled/Math.max(1,mask.cells.length);
+    var idealCount=Math.round(mask.cells.length*0.275);
+    var score=-Math.max(0,idealCount-gen.pieces.length)*3
+      +Math.min(gen.pieces.length,idealCount+8)*0.55
+      +m.layers*2.4 + m.avgBlock*4.5
+      -Math.abs(freeFrac-cfg.targetFree)*110
+      -Math.max(0,freeFrac-cfg.targetFree)*90
+      +fill*16;
+    if(!best||score>best.score) best={pieces:gen.pieces, metrics:m, score:score};
+  }
+  if(!best){
+    var fallback=generateBoard(seed>>>0, cfg.cols, cfg.rows, cfg, mask);
+    best={pieces:fallback.pieces, metrics:boardMetrics(fallback.pieces,cfg.cols,cfg.rows)};
+  }
+  return best;
+}
+/* Locked + golden arrows. Locks go on deep arrows (late peeling layers)
+   and open after a fraction of the board is cleared; a safety net in
+   ensurePlayable() opens a lock early if it is ever the only move. */
+function assignSpecials(pieces, cols, rows, cfg, effLevel, seed, metrics){
+  var rng=mulberry32((seed^0x9e3779b9)>>>0);
+  var total=pieces.length, layerOf=metrics.layerOf;
+  var occ=new Map();
+  pieces.forEach(function(p){ p.cells.forEach(function(c){ occ.set(c[0]+","+c[1],p.id); }); });
+  var dependents={};
+  pieces.forEach(function(p){
+    blockersOf(p,occ,cols,rows).forEach(function(b){
+      (dependents[b]=dependents[b]||[]).push(p.id);
+    });
+  });
+  function depCount(id, seen){
+    seen=seen||new Set();
+    (dependents[id]||[]).forEach(function(d){
+      if(!seen.has(d)){ seen.add(d); depCount(d,seen); }
+    });
+    return seen.size;
+  }
+  var candidates=pieces.filter(function(p){ return (layerOf[p.id]||0)>=2; });
+  candidates.sort(function(a,b){
+    return ((layerOf[b.id]||0)+rng()*1.5)-((layerOf[a.id]||0)+rng()*1.5);
+  });
+  var lockTarget=Math.min(cfg.locks, candidates.length);
+  var lockedIds=new Set();
+  for(var i=0;i<candidates.length&&lockedIds.size<lockTarget;i++){
+    var p=candidates[i];
+    var safeUnlock=total-depCount(p.id)-1;
+    var frac=0.20+0.55*(lockedIds.size+1)/(lockTarget+1)+Math.min(0.15,effLevel*0.001);
+    var unlockAt=Math.min(Math.round(total*frac), safeUnlock);
+    if(unlockAt<4||unlockAt>total-3) continue;
+    p.unlockAt=unlockAt;
+    lockedIds.add(p.id);
+  }
+  if(cfg.boss){
+    var goldTarget=effLevel>=60?2:1;
+    var goldCands=pieces.filter(function(p){
+      var l=layerOf[p.id]||0;
+      return l>=2&&l<metrics.layers-1&&p.unlockAt===null;
+    });
+    for(var g=0;g<goldTarget&&goldCands.length;g++){
+      var idx=Math.floor(rng()*goldCands.length);
+      goldCands[idx].golden=true;
+      goldCands.splice(idx,1);
+    }
+  }
+}
+
+/* ================= State ================= */
+var state={
+  mode:"level",          // "level" | "endless"
+  level:1, endlessRound:1, effLevel:1, highest:1, levelPage:1,
+  cols:12, rows:16, pieces:[], total:0, cleared:0, mask:null, shapeName:"Circle", shapeIcon:"⭕", headScale:1,
+  hearts:3, mistakes:0, moves:0, score:0, coins:100,
+  combo:0, lastTapAt:0, seconds:0, par:90,
+  animating:false, over:false, revived:false,
+  boss:false, hintCost:20, reviveCost:50,
+  undoStack:[], stars:{}, sound:true, theme:"classic", bestScore:0
+};
+
+/* ================= Progress save (localStorage) =================
+   Saved: current level, highest unlocked level, stars per level,
+   coins, score, best score, selected theme and sound setting.
+   Restored on load, so reload / reopening keeps your progress. */
+var SAVE_KEY="arrow-escape-progress-v1";
+function saveProgress(){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      level:state.level, highest:state.highest, stars:state.stars,
+      coins:state.coins, score:state.score, bestScore:state.bestScore,
+      theme:state.theme, sound:state.sound
+    }));
+  }catch(e){}
+}
+function loadProgress(){
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    var d=JSON.parse(raw);
+    if(!d||typeof d!=="object") return false;
+    var lvl=Math.floor(Number(d.level));
+    if(lvl>=1) state.level=Math.min(999999,lvl);
+    var high=Math.floor(Number(d.highest));
+    if(high>=1) state.highest=Math.min(999999,Math.max(high,state.level));
+    else state.highest=state.level;
+    if(d.stars&&typeof d.stars==="object"){
+      Object.keys(d.stars).forEach(function(k){
+        var n=Math.floor(Number(k)), s=Math.floor(Number(d.stars[k]));
+        if(n>=1&&s>=1) state.stars[n]=Math.min(3,s);
+      });
+    }
+    var coins=Math.floor(Number(d.coins));
+    if(isFinite(coins)&&coins>=0) state.coins=coins;
+    var score=Math.floor(Number(d.score));
+    if(isFinite(score)&&score>0) state.score=score;
+    var best=Math.floor(Number(d.bestScore));
+    if(isFinite(best)&&best>0) state.bestScore=best;
+    state.bestScore=Math.max(state.bestScore,state.score);
+    if(state.level>state.highest) state.level=state.highest;
+    if(d.theme==="classic"||d.theme==="midnight"||d.theme==="candy") state.theme=d.theme;
+    if(typeof d.sound==="boolean") state.sound=d.sound;
+    return true;
+  }catch(e){ return false; }
+}
+function totalStars(){
+  var t=0;
+  Object.keys(state.stars).forEach(function(k){ t+=state.stars[k]; });
+  return t;
+}
+var CANDY=["#ec4899","#8b5cf6","#06b6d4","#f59e0b","#10b981","#ef4444","#3b82f6","#f97316"];
+var NEON=["#38bdf8","#f472b6","#a3e635","#facc15","#c084fc","#fb7185","#2dd4bf","#fda4af"];
+var CLASSIC=["#20202a","#2f3e50","#402e22","#243b3a","#3a2a4d","#4a2432","#274035","#333a45"];
+
+var $=function(id){return document.getElementById(id);};
+var board=$("board"), boardWrap=$("board-wrap");
+var SVGNS="http://www.w3.org/2000/svg";
+
+/* ================= Sound (WebAudio synth) ================= */
+var audioCtx=null;
+function beep(freq, dur, type, vol, slideTo){
+  if(!state.sound) return;
+  try{
+    if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime+dur);
+    g.gain.setValueAtTime(vol||0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function sndEscape(combo){ beep(500+combo*60, .22, "sine", .10, 980+combo*80); }
+function sndBump(){ beep(150, .18, "square", .07, 80); }
+function sndClick(){ beep(700, .06, "triangle", .06); }
+function sndUnlock(){ beep(660,.14,"triangle",.1,990); setTimeout(function(){beep(990,.18,"triangle",.1,1320);},110); }
+function sndGolden(){ [880,1175,1568].forEach(function(f,i){ setTimeout(function(){beep(f,.22,"triangle",.11);}, i*90); }); }
+function sndWin(){ [523,659,784,1047].forEach(function(f,i){ setTimeout(function(){beep(f,.28,"triangle",.12);}, i*130); }); }
+function sndLose(){ [392,330,262].forEach(function(f,i){ setTimeout(function(){beep(f,.3,"triangle",.1);}, i*160); }); }
+
+/* ================= Toast ================= */
+var toastTimer=null;
+function showToast(msg){
+  var el=$("toast");
+  el.textContent=msg;
+  el.classList.add("show");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ el.classList.remove("show"); }, 1900);
+}
+
+/* ================= Rendering ================= */
+function pieceColor(p){
+  if(p.golden) return state.theme==="midnight" ? "#facc15" : "#f59e0b";
+  if(state.theme==="candy") return CANDY[p.id%CANDY.length];
+  if(state.theme==="midnight") return NEON[p.id%NEON.length];
+  return CLASSIC[p.id%CLASSIC.length];
+}
+function isLocked(p){ return p.unlockAt!==null && state.cleared<p.unlockAt; }
+/* Extended path points (cell centres, tail->head->far outside) for snake sampling */
+function extendedPath(p){
+  var pts=p.cells.map(function(c){return [c[0]+0.5, c[1]+0.5];});
+  var head=pts[pts.length-1];
+  pts.push([head[0]+p.dir[0]*(state.cols+state.rows+3), head[1]+p.dir[1]*(state.cols+state.rows+3)]);
+  return pts;
+}
+function samplePath(pts, d){
+  var acc=0;
+  for(var i=0;i<pts.length-1;i++){
+    var a=pts[i], b=pts[i+1];
+    var seg=Math.hypot(b[0]-a[0], b[1]-a[1]);
+    if(d<=acc+seg){
+      var t=seg===0?0:(d-acc)/seg;
+      return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+    }
+    acc+=seg;
+  }
+  return pts[pts.length-1].slice();
+}
+/* Polyline points of the snake body when advanced by s along its path */
+function bodyPoints(p, s){
+  var pts=extendedPath(p);
+  var len=p.cells.length-1;
+  var out=[samplePath(pts, s)];
+  var acc=0;
+  for(var i=1;i<pts.length-1;i++){
+    acc+=Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
+    if(acc>s+0.001 && acc<s+len-0.001) out.push(pts[i]);
+  }
+  out.push(samplePath(pts, s+len));
+  return out;
+}
+function drawPiece(p, s){
+  var pts=bodyPoints(p, s||0);
+  var str=pts.map(function(pt){return pt[0].toFixed(3)+","+pt[1].toFixed(3);}).join(" ");
+  p.elLine.setAttribute("points", str);
+  p.elHit.setAttribute("points", str);
+  var head=pts[pts.length-1], prev=pts[pts.length-2]||head;
+  var dx=head[0]-prev[0], dy=head[1]-prev[1];
+  var m=Math.hypot(dx,dy)||1; dx/=m; dy/=m;
+  var hs=state.headScale||1;
+  var tip=[head[0]+dx*0.34*hs, head[1]+dy*0.34*hs];
+  var base=[head[0]-dx*0.10*hs, head[1]-dy*0.10*hs];
+  var px=-dy*0.27*hs, py=dx*0.27*hs;
+  p.elHead.setAttribute("points",
+    tip[0].toFixed(3)+","+tip[1].toFixed(3)+" "+
+    (base[0]+px).toFixed(3)+","+(base[1]+py).toFixed(3)+" "+
+    (base[0]-px).toFixed(3)+","+(base[1]-py).toFixed(3));
+}
+function renderBoard(){
+  board.setAttribute("viewBox","0 0 "+state.cols+" "+state.rows);
+  board.innerHTML="";
+  if(state.mask) state.mask.cells.forEach(function(cell){
+    var t=document.createElementNS(SVGNS,"rect");
+    t.setAttribute("x",cell[0]+0.04); t.setAttribute("y",cell[1]+0.04);
+    t.setAttribute("width",0.92); t.setAttribute("height",0.92); t.setAttribute("rx",0.20);
+    t.setAttribute("fill","var(--dot)"); t.setAttribute("opacity","0.55");
+    board.appendChild(t);
+    var c=document.createElementNS(SVGNS,"circle");
+    c.setAttribute("cx",cell[0]+0.5); c.setAttribute("cy",cell[1]+0.5); c.setAttribute("r",0.045);
+    c.setAttribute("fill","var(--dot)");
+    board.appendChild(c);
+  });
+  state.pieces.forEach(function(p){
+    if(p.gone) return;
+    var g=document.createElementNS(SVGNS,"g");
+    g.setAttribute("class","piece"+(isLocked(p)?" locked":"")+(p.golden?" golden":""));
+    g.setAttribute("role","button");
+    g.setAttribute("tabindex","0");
+    g.setAttribute("aria-label",(p.golden?"Golden arrow":isLocked(p)?"Locked arrow":"Arrow")+
+      " pointing "+(p.dir[0]===1?"right":p.dir[0]===-1?"left":p.dir[1]===1?"down":"up"));
+    p.cells.forEach(function(cell){
+      var hc=document.createElementNS(SVGNS,"circle");
+      hc.setAttribute("class","hitcell");
+      hc.setAttribute("cx",cell[0]+0.5); hc.setAttribute("cy",cell[1]+0.5); hc.setAttribute("r",0.30);
+      g.appendChild(hc);
+    });
+    var hit=document.createElementNS(SVGNS,"polyline"); hit.setAttribute("class","hit");
+    var line=document.createElementNS(SVGNS,"polyline"); line.setAttribute("class","line");
+    var head=document.createElementNS(SVGNS,"polygon"); head.setAttribute("class","head");
+    var col=pieceColor(p);
+    line.setAttribute("stroke",col); head.setAttribute("fill",col);
+    g.appendChild(hit); g.appendChild(line); g.appendChild(head);
+    p.el=g; p.elHit=hit; p.elLine=line; p.elHead=head; p.elBadge=null;
+    if(p.unlockAt!==null||p.golden){
+      var mid=p.cells[Math.floor(p.cells.length/2)];
+      var badge=document.createElementNS(SVGNS,"text");
+      badge.setAttribute("class", p.golden?"gold-badge":"lock-badge");
+      badge.setAttribute("font-size",(0.58*(state.headScale||1)).toFixed(3));
+      badge.setAttribute("x",mid[0]+0.5); badge.setAttribute("y",mid[1]+0.66);
+      badge.textContent=p.golden?"⭐":"🔒";
+      if(!p.golden&&!isLocked(p)) badge.style.display="none";
+      g.appendChild(badge);
+      p.elBadge=badge;
+    }
+    drawPiece(p,0);
+    g.addEventListener("keydown", function(ev){
+      if(ev.key==="Enter" || ev.key===" "){ ev.preventDefault(); tapPiece(p); }
+    });
+    board.appendChild(g);
+  });
+}
+/* Tap resolution: on a dense board, hit areas overlap, so a tap picks
+   the arrow whose body is nearest to the tap point. */
+function segDist(px,py,ax,ay,bx,by){
+  var dx=bx-ax, dy=by-ay, len2=dx*dx+dy*dy;
+  var t=len2?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/len2)):0;
+  return Math.hypot(px-(ax+dx*t), py-(ay+dy*t));
+}
+function nearestPiece(ev){
+  var rect=board.getBoundingClientRect();
+  if(!rect.width) return null;
+  var x=(ev.clientX-rect.left)/rect.width*state.cols;
+  var y=(ev.clientY-rect.top)/rect.height*state.rows;
+  var best=null, bestD=1e9;
+  state.pieces.forEach(function(p){
+    if(p.gone) return;
+    for(var i=0;i<p.cells.length;i++){
+      var a=p.cells[i];
+      var d=Math.hypot(x-(a[0]+0.5), y-(a[1]+0.5));
+      if(i+1<p.cells.length){
+        var b=p.cells[i+1];
+        d=Math.min(d, segDist(x,y,a[0]+0.5,a[1]+0.5,b[0]+0.5,b[1]+0.5));
+      }
+      if(d<bestD){ bestD=d; best=p; }
+    }
+    var head=p.cells[p.cells.length-1];
+    var tipD=segDist(x,y,head[0]+0.5,head[1]+0.5,
+      head[0]+0.5+p.dir[0]*0.4, head[1]+0.5+p.dir[1]*0.4);
+    if(tipD<bestD){ bestD=tipD; best=p; }
+  });
+  return (best&&bestD<=0.52) ? best : null;
+}
+board.addEventListener("pointerdown", function(ev){
+  if(state.animating||state.over) return;
+  var p=nearestPiece(ev);
+  if(p){ ev.preventDefault(); tapPiece(p); }
+});
+board.addEventListener("pointermove", function(ev){
+  if(ev.pointerType!=="mouse") return;
+  var p=nearestPiece(ev);
+  state.pieces.forEach(function(q){
+    if(q.el) q.el.classList.toggle("hover", q===p);
+  });
+});
+board.addEventListener("pointerleave", function(){
+  state.pieces.forEach(function(q){ if(q.el) q.el.classList.remove("hover"); });
+});
+function fitBoard(){
+  var byHeight=(window.innerHeight-275)*state.cols/state.rows;
+  var w=Math.min(560, window.innerWidth*0.94, Math.max(285, byHeight));
+  boardWrap.style.width=w+"px";
+}
+window.addEventListener("resize", fitBoard);
+function fmtTime(sec){
+  var m=Math.floor(sec/60), s=sec%60;
+  return m+":"+(s<10?"0":"")+s;
+}
+function updateHUD(){
+  $("hud-level").textContent = state.mode==="endless" ? "Endless "+state.endlessRound : "Level "+state.level;
+  var diff=$("hud-diff");
+  diff.textContent=(state.boss?"👑 BOSS · ":"")+difficultyLabel(state.effLevel);
+  diff.classList.toggle("boss", state.boss);
+  $("hud-shape").textContent=state.shapeIcon+" "+state.shapeName;
+  var hearts="";
+  for(var i=0;i<3;i++) hearts += i<state.hearts ? "❤️" : '<span class="lost">❤️</span>';
+  $("hud-hearts").innerHTML=hearts;
+  $("hud-time").textContent="⏱ "+fmtTime(state.seconds);
+  $("hud-coins").textContent=state.coins;
+  $("hud-score").textContent="Score "+state.score;
+  if(state.score>state.bestScore) state.bestScore=state.score;
+  $("hud-best").textContent="🏆 Best "+state.bestScore;
+  saveProgress();
+  $("progress-bar").style.width=(state.total? (state.cleared/state.total*100):0)+"%";
+  $("progress-label").textContent=state.cleared+" / "+state.total+" arrows";
+  $("hint-cost").textContent=state.hintCost+" coins";
+  $("btn-undo").disabled = state.undoStack.length===0 || state.animating || state.over;
+  $("btn-hint").disabled = state.animating || state.over || state.coins<state.hintCost;
+}
+
+/* ================= Game flow ================= */
+function loadLevel(n){
+  n=Math.max(1,Math.floor(n)||1);
+  if(n>state.highest){ openPreview(n); return; }  /* locked: view only */
+  state.mode="level"; state.level=n;
+  startPuzzle(configFor(n), n*7919+13, n, n);
+}
+function loadEndless(){
+  state.mode="endless";
+  var eff=12+state.endlessRound*3;
+  var cfg=configFor(eff);
+  cfg.boss=(state.endlessRound%5===0);
+  startPuzzle(cfg, Math.floor(Math.random()*1e9), eff, state.endlessRound);
+}
+function startPuzzle(cfg, seed, effLevel, shapeLevel){
+  state.effLevel=effLevel;
+  var mask=shapeMask(shapeLevel||effLevel, cfg.cols, cfg.rows);
+  /* Slim shapes get a bigger board so the arrow count stays high */
+  if(mask.area<0.62){
+    cfg.cols=Math.min(22,cfg.cols+3); cfg.rows=Math.min(26,cfg.rows+3);
+    mask=shapeMask(shapeLevel||effLevel, cfg.cols, cfg.rows);
+  }
+  state.mask=mask; state.shapeName=mask.shape.name; state.shapeIcon=mask.shape.icon;
+  state.cols=cfg.cols; state.rows=cfg.rows; state.boss=cfg.boss;
+  state.hintCost=cfg.hintCost; state.reviveCost=cfg.reviveCost;
+  var built=buildPuzzle(seed, cfg, mask);
+  state.pieces=built.pieces;
+  assignSpecials(state.pieces, cfg.cols, cfg.rows, cfg, effLevel, seed, built.metrics);
+  state.total=state.pieces.length; state.cleared=0;
+  state.hearts=3; state.mistakes=0; state.moves=0;
+  state.combo=0; state.seconds=0; state.over=false; state.revived=false;
+  state.animating=false; state.undoStack=[];
+  state.par=Math.max(35, Math.round(state.total*Math.max(2.0, 3.6-effLevel*0.02)));
+  var locks=state.pieces.filter(function(p){return p.unlockAt!==null;}).length;
+  /* Arrows get thinner as the board (and arrow count) grows */
+  var aw=arrowWidthFor(state.cols,state.total);
+  boardWrap.style.setProperty("--arrow-w", aw);
+  state.headScale=Math.max(0.56, Math.min(0.92, aw/0.24));
+  var hint=state.shapeIcon+" "+state.shapeName+" board · "+state.total+" arrows. Tap an arrow — if its path is clear, it slides out!";
+  if(locks) hint+=" 🔒 "+locks+" locked arrow"+(locks>1?"s":"")+" open as you clear others.";
+  if(cfg.boss) hint+=" 👑 Boss level — grab the ⭐ golden arrow!";
+  $("hint-text").textContent=hint;
+  hideCombo();
+  fitBoard();
+  renderBoard();
+  ensurePlayable();
+  updateHUD();
+}
+function occupancy(){
+  var occ=new Map();
+  state.pieces.forEach(function(p){
+    if(p.gone) return;
+    p.cells.forEach(function(c){ occ.set(c[0]+","+c[1], p.id); });
+  });
+  return occ;
+}
+function hideCombo(){ $("combo").classList.remove("show"); }
+function showCombo(){
+  var el=$("combo");
+  if(state.combo>=2){
+    el.textContent="🔥 Combo ×"+state.combo;
+    el.classList.add("show");
+  } else hideCombo();
+}
+function floatScore(p, text){
+  var head=p.cells[p.cells.length-1];
+  var el=document.createElement("div");
+  el.className="float-score"; el.textContent=text;
+  el.style.left=((head[0]+0.5)/state.cols*100)+"%";
+  el.style.top=((head[1]+0.5)/state.rows*100)+"%";
+  boardWrap.appendChild(el);
+  setTimeout(function(){ el.remove(); }, 900);
+}
+function burst(p){
+  var head=p.cells[p.cells.length-1];
+  var col=pieceColor(p);
+  for(var i=0;i<10;i++){
+    var el=document.createElement("div");
+    el.className="particle";
+    el.style.background=col;
+    el.style.left=((head[0]+0.5)/state.cols*100)+"%";
+    el.style.top=((head[1]+0.5)/state.rows*100)+"%";
+    boardWrap.appendChild(el);
+    var ang=Math.random()*Math.PI*2, dist=34+Math.random()*46;
+    el.animate([
+      {transform:"translate(-50%,-50%) scale(1)", opacity:1},
+      {transform:"translate("+(Math.cos(ang)*dist-4)+"px,"+(Math.sin(ang)*dist-4)+"px) scale(0)", opacity:0}
+    ],{duration:520+Math.random()*260, easing:"ease-out"}).onfinish=(function(e){return function(){e.remove();};})(el);
+  }
+}
+function animatePiece(p, from, to, dur, done){
+  var t0=performance.now();
+  function frame(now){
+    var t=Math.min(1,(now-t0)/dur);
+    var ease=t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+    drawPiece(p, from+(to-from)*ease);
+    if(t<1) requestAnimationFrame(frame);
+    else if(done) done();
+  }
+  requestAnimationFrame(frame);
+}
+function refreshLocks(announce){
+  var opened=0;
+  state.pieces.forEach(function(p){
+    if(p.gone||!p.el||p.unlockAt===null) return;
+    var locked=isLocked(p);
+    var wasLocked=p.el.classList.contains("locked");
+    p.el.classList.toggle("locked", locked);
+    if(p.elBadge) p.elBadge.style.display=locked?"":"none";
+    if(announce&&wasLocked&&!locked) opened++;
+  });
+  if(opened){
+    sndUnlock();
+    showToast("🔓 "+opened+" locked arrow"+(opened>1?"s":"")+" opened!");
+  }
+  return opened;
+}
+/* Safety net: if every escapable arrow is locked, open those locks so
+   the board can never deadlock. */
+function ensurePlayable(){
+  if(state.over) return;
+  var occ=occupancy();
+  var free=state.pieces.filter(function(p){
+    return !p.gone && escapeCheck(p,occ,state.cols,state.rows).ok;
+  });
+  if(free.length&&free.every(isLocked)){
+    free.forEach(function(p){ p.unlockAt=state.cleared; });
+    refreshLocks(false);
+    showToast("🔓 A locked arrow opened — it was the only move!");
+  }
+}
+function tapPiece(p){
+  if(state.animating || state.over || p.gone) return;
+  if(isLocked(p)){
+    sndBump();
+    p.el.classList.add("lockedTap");
+    setTimeout(function(){ if(p.el) p.el.classList.remove("lockedTap"); }, 320);
+    showToast("🔒 Locked! Clear "+(p.unlockAt-state.cleared)+" more arrow"+
+      (p.unlockAt-state.cleared>1?"s":"")+" to open it.");
+    return;
+  }
+  clearHints();
+  var res=escapeCheck(p, occupancy(), state.cols, state.rows);
+  state.moves++;
+  if(res.ok){
+    state.animating=true; updateHUD();
+    var now=Date.now();
+    state.combo = (now-state.lastTapAt<3500) ? state.combo+1 : 1;
+    state.lastTapAt=now;
+    var gained=10+Math.min(30,state.effLevel)+Math.min(40,(state.combo-1)*5);
+    if(p.golden){ gained+=150; sndGolden(); } else sndEscape(state.combo);
+    burst(p);
+    var dist=p.cells.length + Math.max(state.cols,state.rows);
+    animatePiece(p, 0, dist, Math.min(650, 240+dist*16), function(){
+      p.gone=true;
+      if(p.el) p.el.remove();
+      state.cleared++;
+      state.score+=gained;
+      state.coins+=2+Math.min(5,state.combo)+(p.golden?50:0);
+      if(p.golden) showToast("⭐ Golden arrow! +50 coins");
+      state.undoStack.push(p);
+      state.animating=false;
+      showCombo();
+      refreshLocks(true);
+      ensurePlayable();
+      updateHUD();
+      if(state.cleared>=state.total) winLevel();
+    });
+    floatScore(p, "+"+gained);
+  } else {
+    state.animating=true; state.mistakes++; state.combo=0; hideCombo();
+    state.hearts--;
+    sndBump();
+    p.el.classList.add("blocked");
+    var sHit=Math.max(0.32, Math.min(0.85, res.blockedStep-0.45));
+    animatePiece(p, 0, sHit, 130, function(){
+      animatePiece(p, sHit, 0, 190, function(){
+        p.el.classList.remove("blocked");
+        state.animating=false; updateHUD();
+        if(state.hearts<=0) gameOver();
+      });
+    });
+    updateHUD();
+  }
+}
+function clearHints(){
+  state.pieces.forEach(function(p){ if(p.el) p.el.classList.remove("hint"); });
+}
+function useHint(){
+  if(state.animating || state.over || state.coins<state.hintCost) return;
+  var occ=occupancy();
+  var free=state.pieces.filter(function(p){
+    return !p.gone && !isLocked(p) && escapeCheck(p,occ,state.cols,state.rows).ok;
+  });
+  if(!free.length) return;
+  state.coins-=state.hintCost;
+  clearHints();
+  free[Math.floor(Math.random()*free.length)].el.classList.add("hint");
+  beep(880,.15,"triangle",.09,1320);
+  updateHUD();
+}
+function undo(){
+  if(state.animating || state.over || !state.undoStack.length) return;
+  var p=state.undoStack.pop();
+  p.gone=false; state.cleared=Math.max(0,state.cleared-1);
+  state.combo=0; hideCombo();
+  sndClick();
+  renderBoard();
+  refreshLocks(false);
+  ensurePlayable();
+  updateHUD();
+}
+function winLevel(){
+  state.over=true;
+  var timeBonus=Math.max(0, state.par-state.seconds)*2;
+  var heartBonus=state.hearts*50;
+  var coinBonus=15+state.hearts*10+(state.seconds<=state.par?15:0)+(state.boss?50:0);
+  state.score+=timeBonus+heartBonus;
+  state.coins+=coinBonus;
+  var stars=1+(state.hearts===3?1:0)+(state.seconds<=state.par&&state.mistakes===0?1:0);
+  var unlockMsg="";
+  if(state.mode==="level"){
+    if(!state.stars[state.level] || stars>state.stars[state.level]) state.stars[state.level]=stars;
+    if(state.level>=state.highest){
+      state.highest=state.level+1;
+      unlockMsg="🔓 Level "+state.highest+" unlocked!";
+    }
+    $("win-title").textContent=state.boss
+      ? "👑 Boss Level "+state.level+" Clear!"
+      : "Level "+state.level+" Complete!";
+    $("btn-next").textContent="Level "+(state.level+1)+" ➜";
+  } else {
+    $("win-title").textContent="Endless "+state.endlessRound+" Clear!";
+    $("btn-next").textContent="Next Puzzle ➜";
+  }
+  var starHtml="";
+  for(var i=1;i<=3;i++) starHtml += i<=stars ? '<span class="on">★</span>' : '<span class="off">★</span>';
+  $("win-stars").innerHTML=starHtml;
+  $("win-time").textContent=fmtTime(state.seconds);
+  $("win-score").textContent=state.score;
+  $("win-coins").textContent="+"+coinBonus;
+  var un=$("win-unlock");
+  un.textContent=unlockMsg; un.style.display=unlockMsg?"":"none";
+  updateHUD();
+  sndWin(); confetti();
+  setTimeout(function(){ openOverlay("ov-win"); }, 450);
+}
+function gameOver(){
+  state.over=true; updateHUD(); sndLose();
+  $("over-text").textContent="You cleared "+state.cleared+" of "+state.total+" arrows. So close!";
+  $("btn-revive").disabled = state.coins<state.reviveCost || state.revived;
+  $("btn-revive").textContent = state.revived ? "Revive already used" :
+    (state.coins<state.reviveCost
+      ? "Revive +2 Hearts · need "+state.reviveCost+" coins"
+      : "Revive +2 Hearts · "+state.reviveCost+" coins");
+  setTimeout(function(){ openOverlay("ov-over"); }, 350);
+}
+
+/* ================= Confetti ================= */
+function confetti(){
+  var cv=$("confetti"), ctx=cv.getContext("2d");
+  cv.width=innerWidth; cv.height=innerHeight;
+  var colors=["#ffb703","#ef476f","#06d6a0","#38bdf8","#c084fc","#ffffff"];
+  var parts=[];
+  for(var i=0;i<130;i++) parts.push({
+    x:Math.random()*cv.width, y:-20-Math.random()*cv.height*0.4,
+    w:6+Math.random()*7, h:8+Math.random()*9,
+    vy:2.2+Math.random()*3.2, vx:-1.4+Math.random()*2.8,
+    rot:Math.random()*Math.PI, vr:-0.12+Math.random()*0.24,
+    col:colors[i%colors.length]
+  });
+  var t0=performance.now();
+  (function frame(now){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    parts.forEach(function(p){
+      p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.fillStyle=p.col; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.restore();
+    });
+    if(now-t0<2600) requestAnimationFrame(frame);
+    else ctx.clearRect(0,0,cv.width,cv.height);
+  })(t0);
+}
+
+/* ================= Overlays / menus ================= */
+function openOverlay(id){ $(id).classList.add("open"); }
+function closeOverlay(id){ $(id).classList.remove("open"); }
+function anyOverlayOpen(){ return document.querySelector(".overlay.open")!==null; }
+document.querySelectorAll("[data-close]").forEach(function(b){
+  b.addEventListener("click", function(){ sndClick(); closeOverlay(b.getAttribute("data-close")); });
+});
+document.querySelectorAll(".overlay").forEach(function(ov){
+  ov.addEventListener("pointerdown", function(ev){
+    if(ev.target===ov && (ov.id==="ov-levels"||ov.id==="ov-help")) closeOverlay(ov.id);
+  });
+});
+function renderLevelGrid(){
+  var grid=$("level-grid"); grid.innerHTML="";
+  var start=(state.levelPage-1)*30+1, end=start+29;
+  var starsTotal=totalStars();
+  $("sum-current").textContent=state.level;
+  $("sum-highest").textContent=state.highest;
+  $("sum-stars").textContent="⭐ "+starsTotal;
+  $("sum-coins").textContent=state.coins;
+  $("sum-best").textContent=state.bestScore;
+  $("btn-continue").textContent="▶ Continue Level "+state.level;
+  for(var n=start;n<=end;n++){
+    (function(n){
+      var s=state.stars[n]||0;
+      var locked=n>state.highest;
+      var lvlShape=shapeForLevel(n);
+      var b=document.createElement("button");
+      b.className="lvl"+(state.mode==="level"&&state.level===n?" current":"")+(n%10===0?" boss-lvl":"")+(locked?" locked-lvl":"");
+      if(locked){
+        b.innerHTML="🔒 "+n+'<span class="shape-label">'+lvlShape.icon+" "+lvlShape.name+'</span><span class="lock-label">VIEW ONLY</span>';
+        b.setAttribute("aria-label","Level "+n+", "+lvlShape.name+" board, locked, view only");
+        b.addEventListener("click", function(){
+          sndClick(); closeOverlay("ov-levels"); openPreview(n);
+        });
+      } else {
+        var mini=""; for(var i=1;i<=3;i++) mini+= i<=s?"★":'<span class="off">☆</span>';
+        b.innerHTML=(n%10===0?"👑":"")+n+'<span class="shape-label">'+lvlShape.icon+" "+lvlShape.name+'</span><span class="mini-stars">'+mini+"</span>";
+        b.setAttribute("aria-label","Level "+n+", "+lvlShape.name+" board"+(n%10===0?", boss level":"")+(s?", "+s+" stars":""));
+        b.addEventListener("click", function(){
+          sndClick(); closeOverlay("ov-levels"); loadLevel(n);
+        });
+      }
+      grid.appendChild(b);
+    })(n);
+  }
+  $("levels-sub").textContent="Unlimited levels ∞ — complete a level to unlock the next. "+
+    "Highest unlocked: "+state.highest+" · ⭐ "+starsTotal+" stars. Locked levels can be viewed, not played.";
+  $("pager-label").textContent="Levels "+start+"–"+end;
+  $("btn-page-prev").disabled=state.levelPage<=1;
+  document.querySelectorAll(".theme-btn").forEach(function(b){
+    b.classList.toggle("active", b.getAttribute("data-theme")===state.theme);
+  });
+}
+$("btn-page-prev").addEventListener("click", function(){
+  if(state.levelPage>1){ state.levelPage--; sndClick(); renderLevelGrid(); }
+});
+$("btn-page-next").addEventListener("click", function(){
+  state.levelPage++; sndClick(); renderLevelGrid();
+});
+function jumpToLevel(){
+  var v=parseInt($("jump-input").value,10);
+  if(!v||v<1){ showToast("Type a level number first"); return; }
+  sndClick(); closeOverlay("ov-levels");
+  var target=Math.min(999999,v);
+  if(target>state.highest) openPreview(target); else loadLevel(target);
+}
+$("btn-jump").addEventListener("click", jumpToLevel);
+$("jump-input").addEventListener("keydown", function(ev){
+  if(ev.key==="Enter") jumpToLevel();
+});
+document.querySelectorAll(".theme-btn").forEach(function(b){
+  b.addEventListener("click", function(){
+    state.theme=b.getAttribute("data-theme");
+    document.body.setAttribute("data-theme", state.theme);
+    saveProgress();
+    sndClick(); renderLevelGrid(); renderBoard(); refreshLocks(false);
+  });
+});
+
+/* ================= Locked level preview =================
+   Locked levels can be looked at but not played: this builds the
+   level's board and shows it as a still picture, with no tapping. */
+function openPreview(n){
+  var cfg=configFor(n);
+  var mask=shapeMask(n, cfg.cols, cfg.rows);
+  if(mask.area<0.62){
+    cfg.cols=Math.min(22,cfg.cols+3); cfg.rows=Math.min(26,cfg.rows+3);
+    mask=shapeMask(n, cfg.cols, cfg.rows);
+  }
+  var built=buildPuzzle(n*7919+13, cfg, mask);
+  var svg=$("preview-svg");
+  svg.setAttribute("viewBox","0 0 "+cfg.cols+" "+cfg.rows);
+  svg.innerHTML="";
+  mask.cells.forEach(function(cell){
+    var t=document.createElementNS(SVGNS,"rect");
+    t.setAttribute("x",cell[0]+0.04); t.setAttribute("y",cell[1]+0.04);
+    t.setAttribute("width",0.92); t.setAttribute("height",0.92); t.setAttribute("rx",0.20);
+    t.setAttribute("fill","var(--dot)"); t.setAttribute("opacity","0.55");
+    svg.appendChild(t);
+  });
+  var aw=arrowWidthFor(cfg.cols,built.pieces.length);
+  var hs=Math.max(0.56,Math.min(0.92,aw/0.24));
+  built.pieces.forEach(function(p){
+    var pts=p.cells.map(function(c){return [c[0]+0.5,c[1]+0.5];});
+    var col=pieceColor(p);
+    var line=document.createElementNS(SVGNS,"polyline");
+    line.setAttribute("points",pts.map(function(pt){return pt[0]+","+pt[1];}).join(" "));
+    line.setAttribute("fill","none"); line.setAttribute("stroke",col);
+    line.setAttribute("stroke-width",aw);
+    line.setAttribute("stroke-linecap","round"); line.setAttribute("stroke-linejoin","round");
+    svg.appendChild(line);
+    var head=pts[pts.length-1];
+    var tip=[head[0]+p.dir[0]*0.34*hs, head[1]+p.dir[1]*0.34*hs];
+    var base=[head[0]-p.dir[0]*0.10*hs, head[1]-p.dir[1]*0.10*hs];
+    var px=-p.dir[1]*0.27*hs, py=p.dir[0]*0.27*hs;
+    var tri=document.createElementNS(SVGNS,"polygon");
+    tri.setAttribute("points",tip[0]+","+tip[1]+" "+(base[0]+px)+","+(base[1]+py)+" "+(base[0]-px)+","+(base[1]-py));
+    tri.setAttribute("fill",col);
+    svg.appendChild(tri);
+  });
+  $("preview-title").textContent="🔒 Level "+n+(cfg.boss?" 👑 Boss":"");
+  $("preview-sub").textContent=mask.shape.icon+" "+mask.shape.name+" board · "+
+    difficultyLabel(n)+" · "+built.pieces.length+" arrows";
+  var stepsLeft=n-state.highest;
+  $("preview-info").textContent="🔒 This level is locked — view only, you cannot play it yet. "+
+    "Levels unlock one by one: finish Level "+(n-1)+" to unlock Level "+n+". "+
+    "Highest unlocked: Level "+state.highest+" ("+stepsLeft+" step"+(stepsLeft>1?"s":"")+" to go).";
+  $("btn-preview-continue").textContent="▶ Continue Level "+state.level;
+  openOverlay("ov-preview");
+}
+$("btn-preview-continue").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-preview");
+  if(state.mode!=="level"||state.over) loadLevel(state.level);
+});
+
+/* ================= Buttons ================= */
+$("btn-hint").addEventListener("click", useHint);
+$("btn-undo").addEventListener("click", undo);
+$("btn-restart").addEventListener("click", function(){
+  if(state.animating) return;
+  sndClick();
+  if(state.mode==="endless") loadEndless(); else loadLevel(state.level);
+});
+$("btn-levels").addEventListener("click", function(){
+  sndClick();
+  if(state.mode==="level") state.levelPage=Math.floor((state.level-1)/30)+1;
+  renderLevelGrid(); openOverlay("ov-levels");
+});
+$("btn-help").addEventListener("click", function(){ sndClick(); openOverlay("ov-help"); });
+$("btn-endless").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-levels"); state.endlessRound=1; loadEndless();
+});
+$("btn-continue").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-levels");
+  if(state.mode!=="level"||state.over) loadLevel(state.level);
+});
+$("btn-reset").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-levels"); openOverlay("ov-reset");
+});
+$("btn-reset-yes").addEventListener("click", function(){
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  state.level=1; state.highest=1; state.stars={}; state.coins=100;
+  state.score=0; state.bestScore=0; state.endlessRound=1; state.levelPage=1;
+  closeOverlay("ov-reset");
+  loadLevel(1);           /* saves the fresh progress */
+  showToast("Progress reset. Good luck!");
+});
+$("btn-next").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-win");
+  if(state.mode==="endless"){ state.endlessRound++; loadEndless(); }
+  else loadLevel(state.level+1);
+});
+$("btn-replay").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-win");
+  if(state.mode==="endless") loadEndless(); else loadLevel(state.level);
+});
+$("btn-win-levels").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-win");
+  if(state.mode==="level") state.levelPage=Math.floor((state.level-1)/30)+1;
+  renderLevelGrid(); openOverlay("ov-levels");
+});
+$("btn-retry").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-over");
+  if(state.mode==="endless") loadEndless(); else loadLevel(state.level);
+});
+$("btn-over-levels").addEventListener("click", function(){
+  sndClick(); closeOverlay("ov-over");
+  if(state.mode==="level") state.levelPage=Math.floor((state.level-1)/30)+1;
+  renderLevelGrid(); openOverlay("ov-levels");
+});
+$("btn-revive").addEventListener("click", function(){
+  if(state.coins<state.reviveCost || state.revived) return;
+  state.coins-=state.reviveCost; state.hearts=2; state.revived=true; state.over=false;
+  sndClick(); closeOverlay("ov-over"); updateHUD();
+});
+function renderSoundBtn(){
+  $("btn-sound").innerHTML = state.sound
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.5 9.5 0 0 1 0 13"/></svg> Sound'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="m16 9 6 6M22 9l-6 6"/></svg> Muted';
+}
+$("btn-sound").addEventListener("click", function(){
+  state.sound=!state.sound; saveProgress(); renderSoundBtn(); sndClick();
+});
+
+/* ================= Timer ================= */
+setInterval(function(){
+  if(state.over || anyOverlayOpen()) return;
+  state.seconds++;
+  $("hud-time").textContent="⏱ "+fmtTime(state.seconds);
+  if(Date.now()-state.lastTapAt>3500 && state.combo>0){ state.combo=0; hideCombo(); }
+},1000);
+
+/* ================= Start ================= */
+var restored=loadProgress();
+document.body.setAttribute("data-theme", state.theme);
+renderSoundBtn();
+loadLevel(state.level);
+if(restored&&(state.level>1||totalStars()>0)){
+  setTimeout(function(){
+    showToast("Welcome back! Progress restored — Level "+state.level);
+  }, 600);
+}
+</script>
+</body>
+</html>
